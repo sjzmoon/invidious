@@ -1,8 +1,8 @@
-# https://github.com/openssl/openssl/releases/tag/openssl-3.6.3
-ARG OPENSSL_VERSION='3.6.3'
-ARG OPENSSL_SHA256='243a86649cf6f23eeb6a2ff2456e09e5d77dd9018a54d3d96b0c6bdd6ba6c7f1'
+# https://github.com/openssl/openssl/releases/tag/openssl-3.6.5
+ARG OPENSSL_VERSION='3.6.5'
+ARG OPENSSL_SHA256='a2157c2830efdec3788939b00c9b0638306d3f0bbb76dc4832ee503bb397df98'
 
-FROM 84codes/crystal:1.20.3-alpine AS dependabot-crystal
+FROM 84codes/crystal:1.22.3-alpine AS dependabot-crystal
 
 # We compile openssl ourselves due to a memory leak in how crystal interacts
 # with openssl
@@ -18,7 +18,7 @@ RUN curl -Ls "https://github.com/openssl/openssl/releases/download/openssl-${OPE
 RUN echo "${OPENSSL_SHA256}  openssl-${OPENSSL_VERSION}.tar.gz" | sha256sum -c
 RUN tar -xzvf openssl-${OPENSSL_VERSION}.tar.gz
 
-RUN cd openssl-${OPENSSL_VERSION} && ./Configure --openssldir=/etc/ssl && make -j$(nproc)
+RUN cd openssl-${OPENSSL_VERSION} && ./Configure --openssldir=/etc/ssl no-apps && make -j$(nproc)
 
 FROM dependabot-crystal AS builder
 
@@ -42,7 +42,7 @@ COPY ./scripts/ ./scripts/
 COPY ./assets/ ./assets/
 COPY ./videojs-dependencies.yml ./videojs-dependencies.yml
 
-RUN crystal spec --warnings all \
+RUN crystal spec -v --warnings all \
     --link-flags "-lxml2 -llzma"
 
 ARG OPENSSL_VERSION

@@ -10,7 +10,7 @@ module Invidious::Videos::Parser
   # TODO: "compactRadioRenderer" (Mix) and
   # TODO: Use a proper struct/class instead of a hacky JSON object
   def parse_related_video(related : JSON::Any) : Hash(String, JSON::Any)?
-    return nil if !related["videoId"]?
+    return if !related["videoId"]?
 
     # The compact renderer has video length in seconds, where the end
     # screen rendered has a full text version ("42:40")
@@ -60,7 +60,7 @@ module Invidious::Videos::Parser
     player_response = YoutubeAPI.player(video_id: video_id)
 
     if player_response.nil?
-      return nil
+      return
     end
 
     playability_status = player_response.dig?("playabilityStatus", "status").try &.as_s
@@ -87,7 +87,7 @@ module Invidious::Videos::Parser
 
       # Although technically not a call to /videoplayback the fact that YouTube is returning the
       # wrong video means that we should count it as a failure.
-      Helpers.get_playback_statistic["totalRequests"] += 1
+      Invidious::Helpers.get_playback_statistic["totalRequests"] += 1
 
       return {
         "version" => JSON::Any.new(Video::SCHEMA_VERSION.to_i64),
@@ -150,7 +150,7 @@ module Invidious::Videos::Parser
     elsif playability_status == "OK"
       return response
     else
-      return nil
+      return
     end
   end
 
@@ -234,6 +234,10 @@ module Invidious::Videos::Parser
     keywords = video_details["keywords"]?
       .try &.as_a.map &.as_s || [] of String
 
+    ai_made = video_primary_renderer
+      .try &.dig?("badges")
+        .try { |badges| badges.as_a.any? { |badge| badge.dig?("metadataBadgeRenderer", "label").try(&.as_s) == "AI" } } || false
+
     # Related videos
 
     LOGGER.debug("extract_video_info: parsing related videos...")
@@ -294,6 +298,18 @@ module Invidious::Videos::Parser
           "segmentedLikeDislikeButtonRenderer",
           "likeButton", "toggleButtonRenderer"
         )
+
+      # Comments enabled?
+      comments_enabled = false
+
+      # When comments are enabled there should be a comments-section section in the primary results
+      if primary_results
+        section = primary_results.as_a.find(&.dig?("itemSectionRenderer", "targetId").== "comments-section")
+
+        if section
+          comments_enabled = true
+        end
+      end
 
       if likes_button
         likes_txt = likes_button.dig?("accessibilityText")
@@ -421,6 +437,7 @@ module Invidious::Videos::Parser
       "isFamilyFriendly" => JSON::Any.new(family_friendly || false),
       "isListed"         => JSON::Any.new(is_listed || false),
       "isUpcoming"       => JSON::Any.new(is_upcoming || false),
+      "commentsEnabled"  => JSON::Any.new(comments_enabled),
       "keywords"         => JSON::Any.new(keywords.map { |v| JSON::Any.new(v) }),
       "isPostLiveDvr"    => JSON::Any.new(post_live_dvr),
       # Related videos
@@ -441,6 +458,7 @@ module Invidious::Videos::Parser
       "authorThumbnail" => JSON::Any.new(author_thumbnail.try &.as_s || ""),
       "authorVerified"  => JSON::Any.new(author_verified || false),
       "subCountText"    => JSON::Any.new(subs_text || "-"),
+      "aiMade"          => JSON::Any.new(ai_made),
     }
 
     return params

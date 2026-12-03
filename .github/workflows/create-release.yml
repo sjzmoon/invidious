@@ -24,7 +24,7 @@ on:
       model:
         description: "Model used to write the changelog."
         required: false
-        default: "deepseek/deepseek-v4-pro"
+        default: "deepseek/deepseek-v4-flash-0731"
       base_url:
         description: "OpenAI-compatible API base URL (default: OpenRouter)."
         required: false
@@ -37,8 +37,9 @@ permissions:
 jobs:
   prepare-release:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: master
           fetch-depth: 0
